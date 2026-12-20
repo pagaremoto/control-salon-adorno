@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>Control Jardín · ESP-NOW remoto</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:18px;background:#101827;color:#fff;font-family:Arial,sans-serif}
+main{max-width:480px;margin:auto}h1{text-align:center;font-size:25px;margin:18px 0 6px}
+.sub{text-align:center;color:#aab7ca;margin-bottom:22px}
+.card{background:#202d40;padding:17px;border-radius:14px;margin:14px 0}
+input{width:100%;padding:13px;border:0;border-radius:8px;margin:7px 0;font-size:16px}
+button{border:0;border-radius:10px;padding:14px 8px;color:white;font-weight:bold;font-size:15px;cursor:pointer}
+button:disabled{opacity:.5}.login{width:100%;background:#2563eb}.logout{background:#475569;width:100%}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.on{background:#15803d}.off{background:#b91c1c}.red{background:#b91c1c}.green{background:#15803d}.blue{background:#1d4ed8}.yellow{background:#a16207}.purple{background:#7e22ce}.cyan{background:#0e7490}.white{background:#64748b}.dark{background:#334155}
+.status{text-align:center;line-height:1.5;min-height:44px;color:#facc15;white-space:pre-wrap}
+.small{font-size:13px;color:#aab7ca;line-height:1.5}
+.hidden{display:none}
+</style>
+</head>
+<body><main>
+<h1>CONTROL JARDÍN</h1><div class="sub">ESP-NOW · Acceso remoto seguro</div>
+<section class="card" id="loginCard">
+<h3>Iniciar sesión</h3>
+<input id="email" type="email" autocomplete="username" placeholder="Correo electrónico">
+<input id="password" type="password" autocomplete="current-password" placeholder="Contraseña">
+<button class="login" id="loginBtn">ENTRAR</button>
+<p class="small">Acceso mediante Firebase Authentication.</p>
+</section>
+<section class="card hidden" id="controlCard">
+<div id="userLine" class="small"></div>
+<div class="grid" style="margin-top:14px">
+<button class="on" data-gpio="0" data-state="1">ENCENDER TODO</button>
+<button class="off" data-gpio="0" data-state="0">APAGAR TODO</button>
+</div>
+<div class="card">
+<h3 style="text-align:center">Control individual</h3>
+<div class="grid">
+<button class="on" data-gpio="23" data-state="1">RELÉ 1 ENCENDER</button>
+<button class="off" data-gpio="23" data-state="0">RELÉ 1 APAGAR</button>
+<button class="on" data-gpio="22" data-state="1">RELÉ 2 ENCENDER</button>
+<button class="off" data-gpio="22" data-state="0">RELÉ 2 APAGAR</button>
+<button class="on" data-gpio="21" data-state="1">RELÉ 3 ENCENDER</button>
+<button class="off" data-gpio="21" data-state="0">RELÉ 3 APAGAR</button>
+<button class="on" data-gpio="19" data-state="1">RELÉ 4 ENCENDER</button>
+<button class="off" data-gpio="19" data-state="0">RELÉ 4 APAGAR</button>
+</div></div>
+<div class="card">
+<h3 style="text-align:center">Control RGB · Cuatro adornos simultáneos</h3>
+<div class="grid">
+<button class="red" data-gpio="1000" data-state="1">ROJO</button>
+<button class="green" data-gpio="1000" data-state="2">VERDE</button>
+<button class="blue" data-gpio="1000" data-state="3">AZUL</button>
+<button class="yellow" data-gpio="1000" data-state="4">AMARILLO</button>
+<button class="purple" data-gpio="1000" data-state="5">MORADO</button>
+<button class="cyan" data-gpio="1000" data-state="6">CIAN</button>
+<button class="white" data-gpio="1000" data-state="7">BLANCO</button>
+<button class="dark" data-gpio="1000" data-state="0">APAGAR RGB</button>
+</div>
+<p class="small">La orden se confirma cuando responden los cuatro adornos.</p>
+<h3 style="text-align:center">Modo de iluminacion</h3>
+<div class="grid">
+<button style="background:#0f766e" data-gpio="1001" data-state="1">AUTOMATICO · CADA 5 SEGUNDOS</button>
+<button style="background:#7c2d12" data-gpio="1002" data-state="0">DETENER AUTOMATICO</button>
+</div>
+<p class="small">La secuencia recorre rojo, verde, azul, amarillo, morado, cian y blanco. Al elegir un color manual, se detiene el modo automatico.</p>
+</div>
+<button class="logout" id="logoutBtn">CERRAR SESIÓN</button>
+</section>
+<section class="card">
+<div class="status" id="message">Esperando inicio de sesión.</div>
+<div class="small" id="deviceStatus">Estado del emisor: sin consultar.</div>
+<div class="small" id="lastAck"></div>
+</section>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+// Completar con la configuración WEB de Firebase (Configuración del proyecto).
+const firebaseConfig = {
+  apiKey: "AIzaSyAivu2A1b5OFVqv8oBvrS5ZPW6dew7ORGI",
+  authDomain: "esp32-conexiones.firebaseapp.com",
+  databaseURL: "https://esp32-conexiones-default-rtdb.firebaseio.com",
+  projectId: "esp32-conexiones",
+  storageBucket: "esp32-conexiones.firebasestorage.app",
+  messagingSenderId: "861167533366",
+  appId: "1:861167533366:web:ebd015bb9ed7c19fc48797"
+};
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.database();
+const $ = id => document.getElementById(id);
+let estadoRef = null, ackRef = null, conexionRef = null;
+let pendingCommandId = null, pendingTimer = null;
+
+function mensaje(t){ $("message").textContent=t; }
+$("loginBtn").onclick = async () => {
+  try {
+    $("loginBtn").disabled=true;
+    await auth.signInWithEmailAndPassword($("email").value.trim(), $("password").value);
+    mensaje("Sesión iniciada.");
+  } catch(e) { mensaje("No se pudo iniciar sesión: "+e.message); }
+  finally { $("loginBtn").disabled=false; }
+};
+$("logoutBtn").onclick = () => auth.signOut();
+
+auth.onAuthStateChanged(user => {
+  $("loginCard").classList.toggle("hidden",!!user);
+  $("controlCard").classList.toggle("hidden",!user);
+  if(!user){ $("userLine").textContent=""; mensaje("Sesión cerrada."); return; }
+  $("userLine").textContent="Sesión: "+user.email;
+  mensaje("Conectado. Puedes enviar órdenes.");
+  estadoRef = db.ref("espnow_remoto/estado");
+  ackRef = db.ref("espnow_remoto/ultimo_ack");
+  conexionRef = db.ref("espnow_remoto/conexion");
+  conexionRef.on("value",s=>{
+    const v=s.val();
+    $("deviceStatus").textContent = v && v.online
+      ? "Emisor conectado · Canal "+(v.canal||"—")+" · IP "+(v.ip||"")
+      : "Estado del emisor: sin señal reciente.";
+  });
+  ackRef.on("value",s=>{
+    const v=s.val();
+    if(v) {
+      $("lastAck").textContent = "Última confirmación: "+(v.confirmado?"ACK final recibido":"SIN ACK")+" · "+(v.id||"");
+      if(pendingCommandId && v.id===pendingCommandId) {
+        const idConfirmado = pendingCommandId;
+        clearTimeout(pendingTimer);
+        pendingCommandId = null;
+        document.querySelectorAll("button[data-gpio]").forEach(x=>x.disabled=false);
+        estadoRef.once("value").then(es=>{
+          const orden = es.val();
+          let detalle = "Orden";
+          if(orden && orden.id===idConfirmado) {
+            if(Number(orden.gpio)===1000) {
+              const colores=["APAGADO","ROJO","VERDE","AZUL","AMARILLO","MORADO","CIAN","BLANCO"];
+              detalle = "Color "+(colores[Number(orden.estado)] || "RGB");
+            } else if(Number(orden.gpio)===1001) {
+              detalle = "Modo automatico iniciado";
+            } else if(Number(orden.gpio)===1002) {
+              detalle = "Modo automatico detenido";
+            }
+          }
+          mensaje(v.confirmado ? "✓ "+detalle+" confirmado por el receptor final." : "⚠ El emisor no recibió ACK final.");
+        }).catch(()=>{
+          mensaje(v.confirmado ? "✓ Orden confirmada por el receptor final." : "⚠ El emisor no recibió ACK final.");
+        });
+      }
+    }
+  });
+});
+
+document.querySelectorAll("button[data-gpio]").forEach(b=>{
+  b.onclick=async()=>{
+    if(!auth.currentUser) return;
+    const gpio=Number(b.dataset.gpio), estado=Number(b.dataset.state);
+    const colores=["APAGADO","ROJO","VERDE","AZUL","AMARILLO","MORADO","CIAN","BLANCO"];
+    const id=Date.now().toString()+"-"+Math.random().toString(36).slice(2,9);
+    if(pendingCommandId) return;
+    document.querySelectorAll("button[data-gpio]").forEach(x=>x.disabled=true);
+    pendingCommandId = id;
+    mensaje(gpio===1000 ? "Enviando color "+colores[estado]+" a los cuatro adornos…" : (gpio===1001 ? "Iniciando modo automatico…" : (gpio===1002 ? "Deteniendo modo automatico…" : "Enviando orden a Firebase…")));
+    pendingTimer = setTimeout(()=>{
+      if(pendingCommandId===id) {
+        pendingCommandId=null;
+        mensaje("La orden se envió, pero aún no hay confirmación. Comprueba el emisor y la cadena ESP-NOW.");
+        document.querySelectorAll("button[data-gpio]").forEach(x=>x.disabled=false);
+      }
+    },20000);
+    try{
+      await db.ref("espnow_remoto/comando").set({
+        id, gpio, estado, creado: firebase.database.ServerValue.TIMESTAMP
+      });
+      mensaje("Orden enviada. Esperando ACK del receptor final…");
+    }catch(e){
+      clearTimeout(pendingTimer);
+      pendingCommandId=null;
+      mensaje("Error al enviar: "+e.message);
+      document.querySelectorAll("button[data-gpio]").forEach(x=>x.disabled=false);
+    }
+  };
+});
+</script>
+</body></html>
