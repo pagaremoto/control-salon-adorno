@@ -79,7 +79,7 @@
       3. Habilita Email/Password en Authentication.
       4. Configura reglas seguras en Realtime Database.
 
-      Este frontend usa la ruta existente del sketch: /jardin/estado (boolean).
+      Este frontend usa la ruta existente del sketch: /salon/estado (boolean).
       No pongas aquí la contraseña Wi-Fi ni la contraseña de un usuario.
     */
     const firebaseConfig = {
@@ -174,7 +174,7 @@
 
           setControlsEnabled(true);
           connectionEl.textContent = "Sesión iniciada: " + user.email;
-          const stateRef = ref(db, "/jardin/estado");
+          const stateRef = ref(db, "/salon/estado");
           unsubscribeState = onValue(stateRef, snapshot => {
             if (!snapshot.exists()) {
               setStatus("Estado: Sin dato en Firebase", "#b36b00");
@@ -219,7 +219,7 @@
           }
           setControlsEnabled(false);
           try {
-            await set(ref(db, "/jardin/estado"), value);
+            await set(ref(db, "/salon/estado"), value);
             setStatus("Orden enviada: " + (value ? "ON" : "OFF"), value ? "green" : "red");
           } catch (error) {
             setStatus("Error enviando la orden", "#b00020");
@@ -261,7 +261,7 @@ timerButton.addEventListener("click", async () => {
   timerMessage.textContent = "Enviando orden al ESP32...";
 
   try {
-    await set(ref(db, "/jardin/temporizador"), minutos);
+    await set(ref(db, "/salon/temporizador"), minutos);
 
     timerMessage.textContent =
       "Orden enviada: " + minutos +
