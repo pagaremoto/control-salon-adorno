@@ -1,187 +1,288 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#101827">
-<title>Control Jardín · ESP-NOW remoto</title>
-<style>
-*{box-sizing:border-box}body{margin:0;padding:18px;background:#101827;color:#fff;font-family:Arial,sans-serif}
-main{max-width:480px;margin:auto}h1{text-align:center;font-size:25px;margin:18px 0 6px}
-.sub{text-align:center;color:#aab7ca;margin-bottom:22px}
-.card{background:#202d40;padding:17px;border-radius:14px;margin:14px 0}
-input{width:100%;padding:13px;border:0;border-radius:8px;margin:7px 0;font-size:16px}
-button{border:0;border-radius:10px;padding:14px 8px;color:white;font-weight:bold;font-size:15px;cursor:pointer}
-button:disabled{opacity:.5}.login{width:100%;background:#2563eb}.logout{background:#475569;width:100%}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.on{background:#15803d}.off{background:#b91c1c}.red{background:#b91c1c}.green{background:#15803d}.blue{background:#1d4ed8}.yellow{background:#a16207}.purple{background:#7e22ce}.cyan{background:#0e7490}.white{background:#64748b}.dark{background:#334155}
-.status{text-align:center;line-height:1.5;min-height:44px;color:#facc15;white-space:pre-wrap}
-.small{font-size:13px;color:#aab7ca;line-height:1.5}
-.hidden{display:none}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#007BFF">
+  <title>Control Jardín ESP32</title>
+  <style>
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 20px;
+      font-family: Arial, sans-serif;
+      background: #f0f0f0; color: #222;
+      text-align: center;
+    }
+    .card {
+      background: white; padding: 20px;
+      margin: 15px auto; border-radius: 10px;
+      max-width: 440px; box-shadow: 0 2px 5px rgba(0,0,0,.1);
+    }
+    button {
+      width: 100%; padding: 14px; font-size: 16px;
+      margin-top: 10px; border-radius: 5px;
+      border: none; cursor: pointer; color: white;
+    }
+    button:disabled { opacity: .55; cursor: not-allowed; }
+    .btn-on { background: #4CAF50; }
+    .btn-off { background: #f44336; }
+    .btn-timer { background: #ff9800; }
+    .btn-login { background: #007BFF; }
+    input[type="number"], input[type="email"], input[type="password"] {
+      width: 100%; padding: 12px; font-size: 16px;
+      margin-top: 8px; border: 1px solid #ccc; border-radius: 5px;
+    }
+    #status { font-weight: bold; font-size: 18px; color: #007BFF; overflow-wrap: anywhere; }
+    .hint { font-size: 13px; line-height: 1.45; color: #555; }
+    .hidden { display: none; }
+    .error { color: #b00020; }
+    .success { color: #187333; }
+  </style>
 </head>
-<body><main>
-<h1>CONTROL JARDÍN</h1><div class="sub">ESP-NOW · Acceso remoto seguro</div>
-<section class="card" id="loginCard">
-<h3>Iniciar sesión</h3>
-<input id="email" type="email" autocomplete="username" placeholder="Correo electrónico">
-<input id="password" type="password" autocomplete="current-password" placeholder="Contraseña">
-<button class="login" id="loginBtn">ENTRAR</button>
-<p class="small">Acceso mediante Firebase Authentication.</p>
-</section>
-<section class="card hidden" id="controlCard">
-<div id="userLine" class="small"></div>
-<div class="grid" style="margin-top:14px">
-<button class="on" data-gpio="0" data-state="1">ENCENDER TODO</button>
-<button class="off" data-gpio="0" data-state="0">APAGAR TODO</button>
-</div>
-<div class="card">
-<h3 style="text-align:center">Control individual</h3>
-<div class="grid">
-<button class="on" data-gpio="23" data-state="1">RELÉ 1 ENCENDER</button>
-<button class="off" data-gpio="23" data-state="0">RELÉ 1 APAGAR</button>
-<button class="on" data-gpio="22" data-state="1">RELÉ 2 ENCENDER</button>
-<button class="off" data-gpio="22" data-state="0">RELÉ 2 APAGAR</button>
-<button class="on" data-gpio="21" data-state="1">RELÉ 3 ENCENDER</button>
-<button class="off" data-gpio="21" data-state="0">RELÉ 3 APAGAR</button>
-<button class="on" data-gpio="19" data-state="1">RELÉ 4 ENCENDER</button>
-<button class="off" data-gpio="19" data-state="0">RELÉ 4 APAGAR</button>
-</div></div>
-<div class="card">
-<h3 style="text-align:center">Control RGB · Cuatro adornos simultáneos</h3>
-<div class="grid">
-<button class="red" data-gpio="1000" data-state="1">ROJO</button>
-<button class="green" data-gpio="1000" data-state="2">VERDE</button>
-<button class="blue" data-gpio="1000" data-state="3">AZUL</button>
-<button class="yellow" data-gpio="1000" data-state="4">AMARILLO</button>
-<button class="purple" data-gpio="1000" data-state="5">MORADO</button>
-<button class="cyan" data-gpio="1000" data-state="6">CIAN</button>
-<button class="white" data-gpio="1000" data-state="7">BLANCO</button>
-<button class="dark" data-gpio="1000" data-state="0">APAGAR RGB</button>
-</div>
-<p class="small">La orden se confirma cuando responden los cuatro adornos.</p>
-<h3 style="text-align:center">Modo de iluminacion</h3>
-<div class="grid">
-<button style="background:#0f766e" data-gpio="1001" data-state="1">AUTOMATICO · CADA 5 SEGUNDOS</button>
-<button style="background:#7c2d12" data-gpio="1002" data-state="0">DETENER AUTOMATICO</button>
-</div>
-<p class="small">La secuencia recorre rojo, verde, azul, amarillo, morado, cian y blanco. Al elegir un color manual, se detiene el modo automatico.</p>
-</div>
-<button class="logout" id="logoutBtn">CERRAR SESIÓN</button>
-</section>
-<section class="card">
-<div class="status" id="message">Esperando inicio de sesión.</div>
-<div class="small" id="deviceStatus">Estado del emisor: sin consultar.</div>
-<div class="small" id="lastAck"></div>
-</section>
-</main>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script>
-// Completar con la configuración WEB de Firebase (Configuración del proyecto).
-const firebaseConfig = {
-  apiKey: "AIzaSyAivu2A1b5OFVqv8oBvrS5ZPW6dew7ORGI",
-  authDomain: "esp32-conexiones.firebaseapp.com",
-  databaseURL: "https://esp32-conexiones-default-rtdb.firebaseio.com",
-  projectId: "esp32-conexiones",
-  storageBucket: "esp32-conexiones.firebasestorage.app",
-  messagingSenderId: "861167533366",
-  appId: "1:861167533366:web:ebd015bb9ed7c19fc48797"
-};
+<body>
+  <div class="card">
+    <h2>Control Jardín ESP32</h2>
+    <p id="status">Estado: Configuración pendiente</p>
+    <p id="connection" class="hint">Página preparada para GitHub Pages + Firebase.</p>
+  </div>
 
-firebase.initializeApp(firebaseConfig);
-const auth = firebase.auth();
-const db = firebase.database();
-const $ = id => document.getElementById(id);
-let estadoRef = null, ackRef = null, conexionRef = null;
-let pendingCommandId = null, pendingTimer = null;
+  <div class="card" id="loginCard">
+    <h3>Iniciar sesión</h3>
+    <p class="hint">Utiliza el correo y la contraseña de Firebase Authentication. No escribas aquí la contraseña de Wi-Fi.</p>
+    <input type="email" id="email" autocomplete="username" placeholder="Correo electrónico">
+    <input type="password" id="password" autocomplete="current-password" placeholder="Contraseña de Firebase">
+    <button class="btn-login" id="loginButton">INICIAR SESIÓN</button>
+    <p id="loginMessage" class="hint" role="status"></p>
+  </div>
 
-function mensaje(t){ $("message").textContent=t; }
-$("loginBtn").onclick = async () => {
-  try {
-    $("loginBtn").disabled=true;
-    await auth.signInWithEmailAndPassword($("email").value.trim(), $("password").value);
-    mensaje("Sesión iniciada.");
-  } catch(e) { mensaje("No se pudo iniciar sesión: "+e.message); }
-  finally { $("loginBtn").disabled=false; }
-};
-$("logoutBtn").onclick = () => auth.signOut();
+  <div class="card hidden" id="controlCard">
+    <h3>Acción Manual</h3>
+    <button class="btn-on" id="onButton">ENCENDER TODO</button>
+    <button class="btn-off" id="offButton">APAGAR TODO</button>
+    <button class="btn-off" id="logoutButton">CERRAR SESIÓN</button>
+  </div>
 
-auth.onAuthStateChanged(user => {
-  $("loginCard").classList.toggle("hidden",!!user);
-  $("controlCard").classList.toggle("hidden",!user);
-  if(!user){ $("userLine").textContent=""; mensaje("Sesión cerrada."); return; }
-  $("userLine").textContent="Sesión: "+user.email;
-  mensaje("Conectado. Puedes enviar órdenes.");
-  estadoRef = db.ref("espnow_remoto/estado");
-  ackRef = db.ref("espnow_remoto/ultimo_ack");
-  conexionRef = db.ref("espnow_remoto/conexion");
-  conexionRef.on("value",s=>{
-    const v=s.val();
-    $("deviceStatus").textContent = v && v.online
-      ? "Emisor conectado · Canal "+(v.canal||"—")+" · IP "+(v.ip||"")
-      : "Estado del emisor: sin señal reciente.";
-  });
-  ackRef.on("value",s=>{
-    const v=s.val();
-    if(v) {
-      $("lastAck").textContent = "Última confirmación: "+(v.confirmado?"ACK final recibido":"SIN ACK")+" · "+(v.id||"");
-      if(pendingCommandId && v.id===pendingCommandId) {
-        const idConfirmado = pendingCommandId;
-        clearTimeout(pendingTimer);
-        pendingCommandId = null;
-        document.querySelectorAll("button[data-gpio]").forEach(x=>x.disabled=false);
-        estadoRef.once("value").then(es=>{
-          const orden = es.val();
-          let detalle = "Orden";
-          if(orden && orden.id===idConfirmado) {
-            if(Number(orden.gpio)===1000) {
-              const colores=["APAGADO","ROJO","VERDE","AZUL","AMARILLO","MORADO","CIAN","BLANCO"];
-              detalle = "Color "+(colores[Number(orden.estado)] || "RGB");
-            } else if(Number(orden.gpio)===1001) {
-              detalle = "Modo automatico iniciado";
-            } else if(Number(orden.gpio)===1002) {
-              detalle = "Modo automatico detenido";
-            }
+  <div class="card hidden" id="timerCard">
+    <h3>Temporizador</h3>
+    <input type="number" id="minutos" value="30" min="1" max="480">
+    <button class="btn-timer" id="timerButton">INICIAR TEMPORIZADOR</button>
+    <p id="timerMessage" class="hint" role="status" aria-live="polite"></p>
+
+  </div>
+
+  <script type="module">
+    /*
+      CONFIGURACIÓN PARA GITHUB PAGES
+      1. Firebase Console > Configuración del proyecto > Tus aplicaciones > Aplicación web.
+      2. Copia los valores de firebaseConfig y reemplaza los textos de ejemplo de abajo.
+      3. Habilita Email/Password en Authentication.
+      4. Configura reglas seguras en Realtime Database.
+
+      Este frontend usa la ruta existente del sketch: /jardin/estado (boolean).
+      No pongas aquí la contraseña Wi-Fi ni la contraseña de un usuario.
+    */
+    const firebaseConfig = {
+      // API key y URL copiados del sketch que compartiste.
+      apiKey: "AIzaSyAivu2A1b5OFVqv8oBvrS5ZPW6dew7ORGI",
+      databaseURL: "https://esp32-conexiones-default-rtdb.firebaseio.com",
+
+      // Completa estos 3 campos desde Firebase Console > Configuración del proyecto
+      // > General > Tus aplicaciones > aplicación web.
+      authDomain:  "esp32-conexiones.firebaseapp.com",
+      projectId: "esp32-conexiones",
+      appId: "1:861167533366:web:ebd015bb9ed7c19fc48797"
+    };
+
+    const statusEl = document.getElementById("status");
+    const connectionEl = document.getElementById("connection");
+    const loginCard = document.getElementById("loginCard");
+    const controlCard = document.getElementById("controlCard");
+    const timerCard = document.getElementById("timerCard");
+    const loginMessage = document.getElementById("loginMessage");
+    const timerMessage = document.getElementById("timerMessage");
+    const loginButton = document.getElementById("loginButton");
+    const onButton = document.getElementById("onButton");
+    const offButton = document.getElementById("offButton");
+    const logoutButton = document.getElementById("logoutButton");
+    const timerButton = document.getElementById("timerButton");
+
+    let auth;
+    let db;
+    let currentUser = null;
+    let unsubscribeState = null;
+    let firebaseReady = false;
+
+    function setStatus(text, color = "#007BFF") {
+      statusEl.textContent = text;
+      statusEl.style.color = color;
+    }
+
+    function setControlsEnabled(enabled) {
+    onButton.disabled = !enabled;
+    offButton.disabled = !enabled;
+    timerButton.disabled = !enabled;
+    }
+
+    function configIsFilled() {
+      return firebaseConfig.apiKey.length > 0 &&
+        firebaseConfig.authDomain !== "COMPLETAR_DESDE_FIREBASE" &&
+        firebaseConfig.projectId !== "COMPLETAR_DESDE_FIREBASE" &&
+        firebaseConfig.appId !== "COMPLETAR_DESDE_FIREBASE";
+    }
+
+    if (!configIsFilled()) {
+      connectionEl.textContent = "Ya se añadió la API key y la URL de Realtime Database del sketch. Completa authDomain, projectId y appId con los datos de tu aplicación web de Firebase antes de iniciar sesión.";
+      connectionEl.classList.add("error");
+      loginButton.disabled = true;
+      setStatus("Estado: Configuración pendiente", "#b00020");
+    } else {
+      try {
+        const [
+          { initializeApp },
+          { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut },
+          { getDatabase, ref, onValue, set }
+        ] = await Promise.all([
+          import("https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js"),
+          import("https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js"),
+          import("https://www.gstatic.com/firebasejs/10.12.5/firebase-database.js")
+        ]);
+
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getDatabase(app);
+        firebaseReady = true;
+        connectionEl.textContent = "Firebase cargado. Inicia sesión para consultar y controlar el jardín.";
+
+        onAuthStateChanged(auth, user => {
+          currentUser = user;
+          loginCard.classList.toggle("hidden", !!user);
+          controlCard.classList.toggle("hidden", !user);
+          timerCard.classList.toggle("hidden", !user);
+
+          if (unsubscribeState) {
+            unsubscribeState();
+            unsubscribeState = null;
           }
-          mensaje(v.confirmado ? "✓ "+detalle+" confirmado por el receptor final." : "⚠ El emisor no recibió ACK final.");
-        }).catch(()=>{
-          mensaje(v.confirmado ? "✓ Orden confirmada por el receptor final." : "⚠ El emisor no recibió ACK final.");
+
+          if (!user) {
+            setControlsEnabled(false);
+            setStatus("Estado: Sesión no iniciada", "#777");
+            connectionEl.textContent = "Inicia sesión con un usuario autorizado.";
+            return;
+          }
+
+          setControlsEnabled(true);
+          connectionEl.textContent = "Sesión iniciada: " + user.email;
+          const stateRef = ref(db, "/jardin/estado");
+          unsubscribeState = onValue(stateRef, snapshot => {
+            if (!snapshot.exists()) {
+              setStatus("Estado: Sin dato en Firebase", "#b36b00");
+              return;
+            }
+            const value = snapshot.val();
+            if (typeof value !== "boolean") {
+              setStatus("Estado: Formato inesperado en Firebase", "#b00020");
+              return;
+            }
+            setStatus("Estado actual: " + (value ? "ON" : "OFF"), value ? "green" : "red");
+          }, error => {
+            setStatus("Error leyendo estado de Firebase", "#b00020");
+            connectionEl.textContent = error.message;
+          });
         });
-      }
-    }
-  });
+
+        loginButton.addEventListener("click", async () => {
+          loginMessage.textContent = "";
+          const email = document.getElementById("email").value.trim();
+          const password = document.getElementById("password").value;
+          if (!email || !password) {
+            loginMessage.textContent = "Introduce el correo y la contraseña.";
+            return;
+          }
+          loginButton.disabled = true;
+          try {
+            await signInWithEmailAndPassword(auth, email, password);
+            loginMessage.textContent = "";
+          } catch (error) {
+            loginMessage.textContent = "No se pudo iniciar sesión: " + error.message;
+            loginMessage.classList.add("error");
+          } finally {
+            loginButton.disabled = false;
+          }
+        });
+
+        async function setGardenState(value) {
+          if (!currentUser) {
+            setStatus("Inicia sesión primero", "#b00020");
+            return;
+          }
+          setControlsEnabled(false);
+          try {
+            await set(ref(db, "/jardin/estado"), value);
+            setStatus("Orden enviada: " + (value ? "ON" : "OFF"), value ? "green" : "red");
+          } catch (error) {
+            setStatus("Error enviando la orden", "#b00020");
+            connectionEl.textContent = error.message;
+          } finally {
+            setControlsEnabled(!!currentUser);
+          }
+        }
+
+        onButton.addEventListener("click", () => setGardenState(true));
+        offButton.addEventListener("click", () => setGardenState(false));
+        logoutButton.addEventListener("click", async () => {
+          try { await signOut(auth); }
+          catch (error) {
+            connectionEl.textContent = "Error cerrando sesión: " + error.message;
+          }
+        });
+
+
+timerButton.addEventListener("click", async () => {
+  if (!currentUser || !db) {
+    timerMessage.textContent = "Inicia sesión en Firebase antes de continuar.";
+    return;
+  }
+
+  const minutos = Number(
+    document.getElementById("minutos").value
+  );
+
+  if (!Number.isInteger(minutos) || minutos < 1 || minutos > 480) {
+    timerMessage.textContent =
+      "Introduce un tiempo entre 1 y 480 minutos.";
+    return;
+  }
+
+  timerButton.disabled = true;
+  timerMessage.classList.remove("error");
+  timerMessage.classList.remove("success");
+  timerMessage.textContent = "Enviando orden al ESP32...";
+
+  try {
+    await set(ref(db, "/jardin/temporizador"), minutos);
+
+    timerMessage.textContent =
+      "Orden enviada: " + minutos +
+      " minutos. Esperando que el ESP32 la reciba.";
+
+    timerMessage.classList.add("success");
+  } catch (error) {
+    timerMessage.textContent =
+      "Error al enviar el temporizador: " + error.message;
+
+    timerMessage.classList.add("error");
+  } finally {
+    timerButton.disabled = !currentUser;
+  }
 });
 
-document.querySelectorAll("button[data-gpio]").forEach(b=>{
-  b.onclick=async()=>{
-    if(!auth.currentUser) return;
-    const gpio=Number(b.dataset.gpio), estado=Number(b.dataset.state);
-    const colores=["APAGADO","ROJO","VERDE","AZUL","AMARILLO","MORADO","CIAN","BLANCO"];
-    const id=Date.now().toString()+"-"+Math.random().toString(36).slice(2,9);
-    if(pendingCommandId) return;
-    document.querySelectorAll("button[data-gpio]").forEach(x=>x.disabled=true);
-    pendingCommandId = id;
-    mensaje(gpio===1000 ? "Enviando color "+colores[estado]+" a los cuatro adornos…" : (gpio===1001 ? "Iniciando modo automatico…" : (gpio===1002 ? "Deteniendo modo automatico…" : "Enviando orden a Firebase…")));
-    pendingTimer = setTimeout(()=>{
-      if(pendingCommandId===id) {
-        pendingCommandId=null;
-        mensaje("La orden se envió, pero aún no hay confirmación. Comprueba el emisor y la cadena ESP-NOW.");
-        document.querySelectorAll("button[data-gpio]").forEach(x=>x.disabled=false);
+      } catch (error) {
+        setStatus("Error cargando Firebase", "#b00020");
+        connectionEl.textContent = error.message;
       }
-    },20000);
-    try{
-      await db.ref("espnow_remoto/comando").set({
-        id, gpio, estado, creado: firebase.database.ServerValue.TIMESTAMP
-      });
-      mensaje("Orden enviada. Esperando ACK del receptor final…");
-    }catch(e){
-      clearTimeout(pendingTimer);
-      pendingCommandId=null;
-      mensaje("Error al enviar: "+e.message);
-      document.querySelectorAll("button[data-gpio]").forEach(x=>x.disabled=false);
     }
-  };
-});
-</script>
-</body></html>
+  </script>
+</body>
+</html>
